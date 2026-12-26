@@ -1,6 +1,6 @@
 # Windows Good Shit
 
-Windows shortcuts inspired by my experience with Hyprland and Pop!_OS.
+Windows shortcuts inspired by my experience with Hyprland and Cosmic.
 
 | Shortcut | Action |
 | --- | --- |
