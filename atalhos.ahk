@@ -4,6 +4,7 @@
 api := Map()
 tileLayouts := Map()
 tileDrag := false
+tilePick := false
 try {
     lib := DllCall("LoadLibraryW", "Str", A_ScriptDir "\VirtualDesktopAccessor.dll", "Ptr")
     for name in ["GetDesktopCount", "GetCurrentDesktopNumber", "GetDesktopName", "SetDesktopName", "CreateDesktop", "GoToDesktopNumber", "RemoveDesktop", "GetWindowDesktopNumber", "IsPinnedWindow", "IsPinnedApp"] {
@@ -33,6 +34,7 @@ try {
     moveHook := DllCall("SetWinEventHook", "UInt", 0xB, "UInt", 0xB, "Ptr", 0,
         "Ptr", moveCallback, "UInt", 0, "UInt", 0, "UInt", 0, "Ptr")
     OnExit(CleanupTiling)
+    InstallKeybdHook()
 } catch as err {
     if A_Args.Length && A_Args[1] = "--check" {
         FileAppend(err.Message "`n", "**")
@@ -44,6 +46,7 @@ try {
 
 #Enter::Run('"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe"', A_WinDir "\System32")
 #y::TileWorkspace()
+#+y::PickOrSwapTile()
 #b::OpenDefaultBrowser()
 
 OpenDefaultBrowser() {
@@ -311,16 +314,9 @@ TileUnderPointer() {
     return false
 }
 
-#HotIf TileUnderPointer()
-*#LButton::BeginTileDrag()
-#HotIf TileDragInProgress()
-*LButton Up::EndTileDrag()
+#HotIf (GetKeyState("LWin", "P") || GetKeyState("RWin", "P")) && TileUnderPointer()
+*LButton::BeginTileDrag()
 #HotIf
-
-TileDragInProgress() {
-    global tileDrag
-    return !!tileDrag
-}
 
 BeginTileDrag() {
     global tileDrag
@@ -331,6 +327,14 @@ BeginTileDrag() {
         return
     tileDrag := {layout: layout, source: source}
     ToolTip("Release over another tiled window to swap")
+    SetTimer(WatchTileDrag, 15)
+}
+
+WatchTileDrag() {
+    if GetKeyState("LButton", "P")
+        return
+    SetTimer(WatchTileDrag, 0)
+    EndTileDrag()
 }
 
 EndTileDrag() {
@@ -344,7 +348,30 @@ EndTileDrag() {
     layout := drag.layout
     source := drag.source
     MouseGetPos(,, &target)
-    if !target || source = target || ActiveTileLayout() != layout || !layout.applied.Has(target)
+    if ActiveTileLayout() != layout
+        return
+    SwapTileWindows(layout, source, target)
+}
+
+PickOrSwapTile() {
+    global tilePick
+    Critical()
+    layout := ActiveTileLayout()
+    hwnd := WinExist("A")
+    if !layout || !layout.applied.Has(hwnd)
+        return
+    if !tilePick || tilePick.layout != layout {
+        tilePick := {layout: layout, hwnd: hwnd}
+        TrayTip("Focus another tiled window and press Win + Shift + Y again.", "Tile selected")
+        return
+    }
+    source := tilePick.hwnd
+    tilePick := false
+    SwapTileWindows(layout, source, hwnd)
+}
+
+SwapTileWindows(layout, source, target) {
+    if !target || source = target || !layout.applied.Has(target)
         return
     if !layout.applied.Has(source) || !SameWindow(layout, source) || !SameWindow(layout, target)
         return

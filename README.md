@@ -7,6 +7,7 @@ Windows shortcuts inspired by my experience with Hyprland and Cosmic.
 | `Win + Enter` | Opens Windows PowerShell in `%WINDIR%\System32` (not elevated). |
 | `Win + Y` | Toggles tiling for the current workspace. Press again to restore the original positions and sizes. |
 | `Win + left-drag` | While tiled, drag a tiled window onto another tiled window and release to swap their slots. |
+| `Win + Shift + Y` | Select the focused tile. Focus another tile and press again to swap them without dragging. |
 | `Win + B` | Opens your default browser (Edge if configured as the default). |
 | `Win + 1` through `Win + 9` | Switches to the numbered workspace, creating it if needed. Removes the previous workspace if no windows are detected there. |
 | `Win + Q` | Closes the active window and may force the process to exit if it does not respond. Save your work first. |
