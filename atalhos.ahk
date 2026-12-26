@@ -24,6 +24,7 @@ try {
     }
     ; Seed the workspace numbers from the existing order only on first launch.
     settings := A_ScriptDir "\settings.ini"
+    windowSizing := ReadWindowSizing(settings)
     if !IniRead(settings, "Workspaces", "Initialized", 0) {
         Loop Min(count, 9)
             NameDesktop(A_Index - 1, SlotName(A_Index))
@@ -168,7 +169,7 @@ MonitorAreas() {
     areas := []
     Loop MonitorGetCount() {
         MonitorGetWorkArea(A_Index, &left, &top, &right, &bottom)
-        areas.Push({left: left, top: top, right: right, bottom: bottom, windows: [], dirty: false})
+        areas.Push({index: A_Index, left: left, top: top, right: right, bottom: bottom, windows: [], dirty: false})
     }
     return areas
 }
@@ -302,14 +303,48 @@ WindowMonitor(hwnd, areas) {
     return best
 }
 
+ReadWindowSizing(settings) {
+    section := "WindowSizing"
+    monitor := IniRead(settings, section, "MonitorInterface", "")
+    width := IniRead(settings, section, "WidthPercent", "")
+    height := IniRead(settings, section, "HeightPercent", "")
+    if monitor = "" || !IsNumber(width) || !IsNumber(height)
+        return false
+    if width < 1 || width > 100 || height < 1 || height > 100
+        return false
+    return {monitor: monitor, width: width / 100, height: height / 100}
+}
+
+MonitorInterface(index) {
+    name := MonitorGetName(index)
+    ; DISPLAY_DEVICEW with EDD_GET_DEVICE_INTERFACE_NAME returns the monitor's PnP interface.
+    device := Buffer(840, 0)
+    Loop {
+        NumPut("UInt", device.Size, device)
+        if !DllCall("EnumDisplayDevicesW", "Str", name, "UInt", A_Index - 1, "Ptr", device, "UInt", 1, "Int")
+            return ""
+        if NumGet(device, 324, "UInt") & 1 ; DISPLAY_DEVICE_ACTIVE
+            return StrGet(device.Ptr + 328, 128, "UTF-16")
+    }
+}
+
+CenteredWindowSize(area) {
+    global windowSizing
+    widthRatio := 0.81, heightRatio := 0.85
+    if windowSizing && MonitorInterface(area.index) = windowSizing.monitor
+        widthRatio := windowSizing.width, heightRatio := windowSizing.height
+    return {width: Round((area.right - area.left) * widthRatio),
+        height: Round((area.bottom - area.top) * heightRatio)}
+}
+
 CenterWindow(hwnd) {
     area := WindowMonitor(hwnd, MonitorAreas())
     if !area || WinGetMinMax(hwnd) = -1
         return
     if WinGetMinMax(hwnd) = 1
         WinRestore(hwnd)
-    width := Round((area.right - area.left) * 0.81)
-    height := Round((area.bottom - area.top) * 0.85)
+    size := CenteredWindowSize(area)
+    width := size.width, height := size.height
     x := area.left + Floor((area.right - area.left - width) / 2)
     y := area.top + Floor((area.bottom - area.top - height) / 2)
     WinMove(x, y, width, height, hwnd)

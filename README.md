@@ -19,6 +19,8 @@ On first launch, the script labels up to nine existing virtual desktops `Workspa
 
 New resizable app windows open centered on their monitor at approximately 81% of its usable width and 85% of its usable height, excluding the taskbar. Outside tiling, a new window is also brought to the front and focused, without making it always-on-top. Existing windows are left alone, and you can freely move or resize a window after it opens. Dialogs and fixed-size windows are skipped.
 
+To use a different size on one monitor, add a `[WindowSizing]` section to your local `settings.ini` with `MonitorInterface` (the Windows monitor device interface path), `WidthPercent`, and `HeightPercent`. Restart the script to apply it. Other monitors keep the 81% × 85% default. The override also applies when centering windows opened while tiling was on.
+
 ## Tiling behavior
 
 Tiling captures the current visible, resizable windows and arranges them on their existing monitors. Drag a shared border using the normal Windows resize gesture; neighboring tiles adjust when you release it. You can also hold `Win` and drag anywhere in a tiled window onto another tile to swap them. On a touchpad, hold `Win`, physically click and hold the touchpad, then drag and release. Tap-to-drag and other touchpad gestures depend on whether the driver exposes them as a held left button. If the script's tooltip does not appear, use `Win + Shift + Y` on each of the two tiles instead. Both adjustments preserve the original layout for restoration with `Win + Y`.
