@@ -4,7 +4,8 @@ Windows shortcuts inspired by my experience with Hyprland and Cosmic.
 
 | Shortcut | Action |
 | --- | --- |
-| `Win + Enter` | Opens Windows PowerShell. |
+| `Win + Enter` | Opens Windows PowerShell in `%WINDIR%\System32` (not elevated). |
+| `Win + Y` | Tiles visible, resizable windows on the current workspace in a grid on each monitor. Press again to retile; this is not automatic tiling. |
 | `Win + B` | Opens your default browser (Edge if configured as the default). |
 | `Win + 1` through `Win + 9` | Switches to the numbered workspace, creating it if needed. Removes the previous workspace if no windows are detected there. |
 | `Win + Q` | Closes the active window and may force the process to exit if it does not respond. Save your work first. |

@@ -36,7 +36,8 @@ try {
     ExitApp(1)
 }
 
-#Enter::Run("powershell.exe")
+#Enter::Run('"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe"', A_WinDir "\System32")
+#y::TileWorkspace()
 #b::OpenDefaultBrowser()
 
 OpenDefaultBrowser() {
@@ -128,6 +129,63 @@ SwitchWorkspace(slot, *) {
         }
     } catch as err {
         TrayTip(err.Message, "Windows Good Shit")
+    }
+}
+
+TileWorkspace() {
+    Critical()
+    current := CallVD("GetCurrentDesktopNumber")
+    if current < 0
+        return
+    areas := []
+    Loop MonitorGetCount() {
+        MonitorGetWorkArea(A_Index, &left, &top, &right, &bottom)
+        areas.Push({left: left, top: top, right: right, bottom: bottom, windows: []})
+    }
+    for hwnd in WinGetList() {
+        try {
+            if CallVD("GetWindowDesktopNumber", "Ptr", hwnd) != current
+                continue
+            style := WinGetStyle(hwnd)
+            ex := WinGetExStyle(hwnd)
+            if !(style & 0x40000) || WinGetMinMax(hwnd) = -1
+                continue
+            if !(ex & 0x40000) && ((ex & 0x80) || DllCall("GetWindow", "Ptr", hwnd, "UInt", 4, "Ptr"))
+                continue
+            WinGetPos(&x, &y, &w, &h, hwnd)
+            best := 0
+            overlap := -1
+            for area in areas {
+                score := Max(0, Min(x + w, area.right) - Max(x, area.left)) * Max(0, Min(y + h, area.bottom) - Max(y, area.top))
+                if score > overlap
+                    best := area, overlap := score
+            }
+            if best
+                best.windows.Push(hwnd)
+        }
+    }
+    for area in areas {
+        count := area.windows.Length
+        if !count
+            continue
+        columns := Ceil(Sqrt(count))
+        rows := Ceil(count / columns)
+        width := area.right - area.left
+        height := area.bottom - area.top
+        for i, hwnd in area.windows {
+            row := (i - 1) // columns
+            col := Mod(i - 1, columns)
+            inRow := Min(columns, count - row * columns)
+            x := area.left + Floor(col * width / inRow)
+            y := area.top + Floor(row * height / rows)
+            w := area.left + Floor((col + 1) * width / inRow) - x
+            h := area.top + Floor((row + 1) * height / rows) - y
+            try {
+                if WinGetMinMax(hwnd) = 1
+                    WinRestore(hwnd)
+                WinMove(x, y, w, h, hwnd)
+            }
+        }
     }
 }
 
