@@ -327,6 +327,24 @@ TileAtPointer(layout) {
     return 0
 }
 
+TileSlotAtPointer(layout) {
+    point := Buffer(8)
+    if !DllCall("GetCursorPos", "Ptr", point, "Int")
+        return 0
+    x := NumGet(point, 0, "Int"), y := NumGet(point, 4, "Int")
+    ; Use the layout's fixed cells, not the HWND under a captured mouse or tooltip.
+    for area in layout.areas {
+        for index, hwnd in area.windows {
+            cell := TileCell(area, index)
+            if x >= area.x[cell.col] && x < area.x[cell.right]
+                && y >= area.y[cell.row] && y < area.y[cell.row + 1]
+                && layout.applied.Has(hwnd) && SameWindow(layout, hwnd)
+                return hwnd
+        }
+    }
+    return 0
+}
+
 BeginTileDrag() {
     global tileDrag
     Critical()
@@ -368,7 +386,7 @@ EndTileDrag() {
     source := drag.source
     if ActiveTileLayout() != layout
         return
-    SwapTileWindows(layout, source, TileAtPointer(layout))
+    SwapTileWindows(layout, source, TileSlotAtPointer(layout))
 }
 
 PickOrSwapTile() {
