@@ -156,11 +156,24 @@ TileWorkspace() {
     if current < 0
         return
     key := TileKey(current)
-    if tileLayouts.Has(key) {
-        RestoreLayout(tileLayouts.Delete(key))
+    layout := tileLayouts.Get(key, false)
+    if !layout
+        layout := {areas: MonitorAreas(), original: Map(), applied: Map()}
+    area := PointerMonitor(layout.areas)
+    if !area
+        return
+    if area.enabled {
+        area.enabled := false
+        RestoreLayout(layout, area)
+        area.windows := []
+        for other in layout.areas {
+            if other.enabled
+                return
+        }
+        tileLayouts.Delete(key)
         return
     }
-    layout := {areas: MonitorAreas(), original: Map(), applied: Map()}
+    area.enabled := true
     tileLayouts[key] := layout
     SyncTiles(layout, EligibleWindows(current), false)
 }
@@ -172,7 +185,7 @@ MonitorAreas() {
         MonitorGet(A_Index, &screenLeft, &screenTop, &screenRight, &screenBottom)
         areas.Push({index: A_Index, left: left, top: top, right: right, bottom: bottom,
             screenLeft: screenLeft, screenTop: screenTop, screenRight: screenRight,
-            screenBottom: screenBottom, windows: [], dirty: false})
+            screenBottom: screenBottom, windows: [], dirty: false, enabled: false})
     }
     return areas
 }
@@ -239,7 +252,7 @@ EligibleWindows(current) {
 
 SyncTiles(layout, eligible, defaultForNew) {
     global seenWindows
-    changed := false
+    foreground := 0
     placed := Map()
     for area in layout.areas {
         kept := []
@@ -250,7 +263,6 @@ SyncTiles(layout, eligible, defaultForNew) {
             }
         }
         area.dirty := kept.Length != area.windows.Length
-        changed := changed || area.dirty
         area.windows := kept
     }
     expired := []
@@ -265,36 +277,47 @@ SyncTiles(layout, eligible, defaultForNew) {
             continue
         try {
             isNew := defaultForNew && seenWindows.Get(hwnd, 0) != pid && !layout.original.Has(hwnd)
-            best := isNew ? PointerMonitor(layout.areas) : false
+            existing := layout.original.Get(hwnd, false)
+            best := existing ? existing.area : (isNew ? PointerMonitor(layout.areas) : false)
             if !best
                 best := WindowMonitor(hwnd, layout.areas)
             if !best
                 continue
+            if !best.enabled {
+                if isNew {
+                    seenWindows[hwnd] := pid
+                    CenterWindow(hwnd, false, best)
+                    if !foreground
+                        foreground := hwnd
+                }
+                continue
+            }
             if !layout.original.Has(hwnd) {
                 placement := Buffer(44, 0)
                 NumPut("UInt", placement.Size, placement)
                 if !DllCall("GetWindowPlacement", "Ptr", hwnd, "Ptr", placement, "Int")
                     continue
                 layout.original[hwnd] := {placement: placement, pid: pid,
-                    centerOnRestore: isNew}
+                    centerOnRestore: isNew, area: best}
                 seenWindows[hwnd] := pid
             }
             best.windows.Push(hwnd)
             best.dirty := true
-            changed := true
         }
     }
-    if !changed
-        return
     for area in layout.areas {
-        if !area.dirty || !area.windows.Length
+        if !area.dirty
             continue
-        area.columns := Ceil(Sqrt(area.windows.Length))
-        rows := Ceil(area.windows.Length / area.columns)
-        area.x := EvenEdges(area.left, area.right, area.columns)
-        area.y := EvenEdges(area.top, area.bottom, rows)
+        if area.windows.Length {
+            area.columns := Ceil(Sqrt(area.windows.Length))
+            rows := Ceil(area.windows.Length / area.columns)
+            area.x := EvenEdges(area.left, area.right, area.columns)
+            area.y := EvenEdges(area.top, area.bottom, rows)
+        }
+        ApplyLayout(layout, area)
     }
-    ApplyLayout(layout)
+    if foreground
+        try WinActivate(foreground)
 }
 
 WindowMonitor(hwnd, areas) {
@@ -355,11 +378,13 @@ PointerMonitor(areas) {
     return false
 }
 
-CenterWindow(hwnd, followPointer := false) {
-    areas := MonitorAreas()
-    area := followPointer ? PointerMonitor(areas) : false
-    if !area
-        area := WindowMonitor(hwnd, areas)
+CenterWindow(hwnd, followPointer := false, area := false) {
+    if !area {
+        areas := MonitorAreas()
+        area := followPointer ? PointerMonitor(areas) : false
+        if !area
+            area := WindowMonitor(hwnd, areas)
+    }
     if !area || WinGetMinMax(hwnd) = -1
         return
     if WinGetMinMax(hwnd) = 1
@@ -383,9 +408,13 @@ SameWindow(layout, hwnd) {
     return false
 }
 
-RestoreLayout(layout) {
+RestoreLayout(layout, onlyArea := false) {
     global seenWindows
+    removed := []
     for hwnd, info in layout.original {
+        if onlyArea && info.area != onlyArea
+            continue
+        removed.Push(hwnd)
         if !SameWindow(layout, hwnd)
             continue
         if info.centerOnRestore {
@@ -394,12 +423,17 @@ RestoreLayout(layout) {
                     if seenWindows.Has(hwnd)
                         seenWindows.Delete(hwnd)
                 } else {
-                    CenterWindow(hwnd)
+                    CenterWindow(hwnd, false, info.area)
                 }
             }
         } else {
             DllCall("SetWindowPlacement", "Ptr", hwnd, "Ptr", info.placement, "Int")
         }
+    }
+    for hwnd in removed {
+        layout.original.Delete(hwnd)
+        if layout.applied.Has(hwnd)
+            layout.applied.Delete(hwnd)
     }
 }
 
@@ -418,10 +452,15 @@ TileCell(area, index) {
     return {row: row, col: col, right: right}
 }
 
-ApplyLayout(layout) {
-    layout.applied.Clear()
-    for area in layout.areas {
-        for i, hwnd in area.windows {
+ApplyLayout(layout, area) {
+    stale := []
+    for hwnd, info in layout.applied {
+        if info.area = area
+            stale.Push(hwnd)
+    }
+    for hwnd in stale
+        layout.applied.Delete(hwnd)
+    for i, hwnd in area.windows {
             if !SameWindow(layout, hwnd)
                 continue
             cell := TileCell(area, i)
@@ -435,7 +474,6 @@ ApplyLayout(layout) {
                 WinGetPos(&x, &y, &w, &h, hwnd)
                 layout.applied[hwnd] := {area: area, index: i, x: x, y: y, w: w, h: h}
             }
-        }
     }
 }
 
@@ -466,7 +504,7 @@ AdjustTile(hwnd) {
             AdjustEdge(area.x, cell.col, cell.right, x - previous.x, x + w - previous.x - previous.w, 160)
         if h != previous.h
             AdjustEdge(area.y, cell.row, cell.row + 1, y - previous.y, y + h - previous.y - previous.h, 120)
-        ApplyLayout(layout)
+        ApplyLayout(layout, area)
     }
 }
 
@@ -590,9 +628,11 @@ SwapTileWindows(layout, source, target) {
         return
     from := layout.applied[source]
     to := layout.applied[target]
+    if from.area != to.area
+        return
     from.area.windows[from.index] := target
     to.area.windows[to.index] := source
-    ApplyLayout(layout)
+    ApplyLayout(layout, from.area)
 }
 
 DesktopEmpty(index) {
