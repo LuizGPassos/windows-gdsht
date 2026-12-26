@@ -3,6 +3,7 @@
 
 api := Map()
 tileLayouts := Map()
+tileDrag := false
 try {
     lib := DllCall("LoadLibraryW", "Str", A_ScriptDir "\VirtualDesktopAccessor.dll", "Ptr")
     for name in ["GetDesktopCount", "GetCurrentDesktopNumber", "GetDesktopName", "SetDesktopName", "CreateDesktop", "GoToDesktopNumber", "RemoveDesktop", "GetWindowDesktopNumber", "IsPinnedWindow", "IsPinnedApp"] {
@@ -311,20 +312,41 @@ TileUnderPointer() {
 }
 
 #HotIf TileUnderPointer()
-#LButton::SwapTiles()
+*#LButton::BeginTileDrag()
+#HotIf TileDragInProgress()
+*LButton Up::EndTileDrag()
 #HotIf
 
-SwapTiles() {
+TileDragInProgress() {
+    global tileDrag
+    return !!tileDrag
+}
+
+BeginTileDrag() {
+    global tileDrag
+    Critical()
     layout := ActiveTileLayout()
     MouseGetPos(,, &source)
     if !layout || !layout.applied.Has(source)
         return
-    KeyWait("LButton")
+    tileDrag := {layout: layout, source: source}
+    ToolTip("Release over another tiled window to swap")
+}
+
+EndTileDrag() {
+    global tileDrag
     Critical()
+    drag := tileDrag
+    tileDrag := false
+    ToolTip()
+    if !drag
+        return
+    layout := drag.layout
+    source := drag.source
     MouseGetPos(,, &target)
     if !target || source = target || ActiveTileLayout() != layout || !layout.applied.Has(target)
         return
-    if !SameWindow(layout, source) || !SameWindow(layout, target)
+    if !layout.applied.Has(source) || !SameWindow(layout, source) || !SameWindow(layout, target)
         return
     from := layout.applied[source]
     to := layout.applied[target]
