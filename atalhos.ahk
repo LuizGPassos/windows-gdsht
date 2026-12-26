@@ -35,6 +35,7 @@ try {
         "Ptr", moveCallback, "UInt", 0, "UInt", 0, "UInt", 0, "Ptr")
     OnExit(CleanupTiling)
     InstallKeybdHook()
+    SetTimer(WatchTileDrag, 15)
 } catch as err {
     if A_Args.Length && A_Args[1] = "--check" {
         FileAppend(err.Message "`n", "**")
@@ -305,29 +306,54 @@ AdjustEdge(edges, first, last, firstDelta, lastDelta, minSize) {
         edges[index] := Max(low, Min(high, edges[index] + delta))
 }
 
-; Observe clicks without suppressing them or evaluating desktop state inside #HotIf.
+; Accept a normal left-button event, with a state-polling fallback for touchpads.
 ~*LButton::BeginTileDrag()
+
+ButtonDown(vk) => !!(DllCall("GetAsyncKeyState", "Int", vk, "Short") & 0x8000)
+
+TileAtPointer(layout) {
+    MouseGetPos(,, &hwnd)
+    if layout.applied.Has(hwnd) && SameWindow(layout, hwnd)
+        return hwnd
+    point := Buffer(8)
+    if !DllCall("GetCursorPos", "Ptr", point, "Int")
+        return 0
+    x := NumGet(point, 0, "Int"), y := NumGet(point, 4, "Int")
+    for hwnd, rect in layout.applied {
+        if x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h
+            && SameWindow(layout, hwnd) && WinGetMinMax(hwnd) != -1
+            return hwnd
+    }
+    return 0
+}
 
 BeginTileDrag() {
     global tileDrag
-    if !(DllCall("GetAsyncKeyState", "Int", 0x5B, "Short") & 0x8000)
-        && !(DllCall("GetAsyncKeyState", "Int", 0x5C, "Short") & 0x8000)
-        return
     Critical()
-    layout := ActiveTileLayout()
-    MouseGetPos(,, &source)
-    if !layout || !layout.applied.Has(source) || !SameWindow(layout, source)
+    if tileDrag || !(ButtonDown(0x5B) || ButtonDown(0x5C))
         return
-    tileDrag := {layout: layout, source: source}
-    ToolTip("Windows Good Shit: release over another tile to swap")
-    SetTimer(WatchTileDrag, 15)
+    try {
+        layout := ActiveTileLayout()
+        if !layout || !(source := TileAtPointer(layout))
+            return
+        tileDrag := {layout: layout, source: source}
+        ToolTip("Windows Good Shit: release over another tile to swap")
+    }
 }
 
 WatchTileDrag() {
-    if GetKeyState("LButton", "P")
+    global tileDrag, tileLayouts
+    static wasDown := false
+    if !tileDrag && !tileLayouts.Count {
+        wasDown := false
         return
-    SetTimer(WatchTileDrag, 0)
-    EndTileDrag()
+    }
+    down := ButtonDown(0x01)
+    if down && !wasDown && !tileDrag
+        BeginTileDrag()
+    else if !down && tileDrag
+        EndTileDrag()
+    wasDown := down
 }
 
 EndTileDrag() {
@@ -340,10 +366,9 @@ EndTileDrag() {
         return
     layout := drag.layout
     source := drag.source
-    MouseGetPos(,, &target)
     if ActiveTileLayout() != layout
         return
-    SwapTileWindows(layout, source, target)
+    SwapTileWindows(layout, source, TileAtPointer(layout))
 }
 
 PickOrSwapTile() {

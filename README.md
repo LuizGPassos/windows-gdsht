@@ -16,7 +16,7 @@ On first launch, the script labels up to nine existing virtual desktops `Workspa
 
 ## Tiling behavior
 
-Tiling captures the current visible, resizable windows and arranges them on their existing monitors. Drag a shared border using the normal Windows resize gesture; neighboring tiles adjust when you release it. You can also hold `Win` and drag anywhere in a tiled window onto another tile to swap them. Both adjustments preserve the original layout for restoration with `Win + Y`.
+Tiling captures the current visible, resizable windows and arranges them on their existing monitors. Drag a shared border using the normal Windows resize gesture; neighboring tiles adjust when you release it. You can also hold `Win` and drag anywhere in a tiled window onto another tile to swap them. On a touchpad, hold `Win`, physically click and hold the touchpad, then drag and release. Tap-to-drag and other touchpad gestures depend on whether the driver exposes them as a held left button. If the script's tooltip does not appear, use `Win + Shift + Y` on each of the two tiles instead. Both adjustments preserve the original layout for restoration with `Win + Y`.
 
 This is a COSMIC-inspired grid, not compositor-level tiling. It does not automatically incorporate new windows, reflow after windows close, show a drag preview, or implement COSMIC's nested layouts and stacks. Apps that enforce minimum sizes or do not support normal Windows resizing may not fit perfectly. Toggle tiling off and back on to include newly opened windows.
 
