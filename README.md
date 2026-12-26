@@ -10,7 +10,7 @@ Windows shortcuts inspired by my experience with Hyprland and Cosmic.
 | `Win + Shift + Y` | Select the focused tile. Focus another tile and press again to swap them without dragging. |
 | `Win + B` | Opens your default browser (Edge if configured as the default). |
 | `Win + 1` through `Win + 9` | Switches to the numbered workspace, creating it if needed. Removes the previous workspace if no windows are detected there. |
-| `Win + Q` | Closes the active window and may force the process to exit if it does not respond. Save your work first. |
+| `Win + Q` | Sends `Alt + F4` to request a normal close without force-killing the app. |
 
 On first launch, the script labels up to nine existing virtual desktops `Workspace 1`, `Workspace 2`, and so on. These names keep shortcut numbers stable when desktops are removed. Do not rename them manually if you want the shortcuts to keep working.
 

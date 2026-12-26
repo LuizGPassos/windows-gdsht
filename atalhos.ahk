@@ -65,22 +65,7 @@ OpenDefaultBrowser() {
     }
     Run("https://www.google.com/")
 }
-#q::KillActiveApp()
-
-KillActiveApp() {
-    try {
-        hwnd := WinExist("A")
-        if !hwnd || WinGetClass(hwnd) ~= "^(Progman|WorkerW|Shell_TrayWnd|Shell_SecondaryTrayWnd)$"
-            return
-        if WinGetProcessName(hwnd) ~= "i)^(explorer|ApplicationFrameHost|ShellExperienceHost|StartMenuExperienceHost|SearchHost)\.exe$" {
-            WinClose(hwnd)
-            return
-        }
-        WinKill(hwnd)
-    } catch as err {
-        TrayTip(err.Message, "Windows Good Shit")
-    }
-}
+#q::Send("!{F4}")
 
 CallVD(name, args*) {
     global api
