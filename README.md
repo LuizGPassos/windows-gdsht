@@ -1,6 +1,10 @@
 # Windows Good Shit
 
-Windows shortcuts inspired by my experience with Hyprland and Cosmic.
+A Windows 11 window-management layer that approximates the [COSMIC desktop](https://system76.com/cosmic/) workflow with AutoHotkey. It brings together numbered workspaces, automatic tiling that can be toggled per monitor, and predictable placement for new windows. The project grew out of my experience with Hyprland and COSMIC.
+
+**It runs on top of Windows, not in place of it.** You can tile one monitor and leave another floating on the same virtual desktop. Unlike COSMIC's per-monitor workspaces, switching a native Windows virtual desktop still switches every monitor together.
+
+## Keyboard and mouse shortcuts
 
 | Shortcut | Action |
 | --- | --- |
@@ -17,7 +21,7 @@ On first launch, the script labels up to nine existing virtual desktops `Workspa
 
 ## Default window size
 
-New resizable app windows open centered on the monitor under the pointer when the script first detects the window at approximately 81% of its usable width and 85% of its usable height, excluding the taskbar. Outside tiling, a new window is also brought to the front and focused, without making it always-on-top. Existing windows are left alone, and you can freely move or resize a window after it opens. Dialogs and fixed-size windows are skipped.
+New resizable app windows follow the pointer: the script uses the monitor under it when it first detects the window. On a floating monitor, the window is centered at approximately 81% of the usable width and 85% of the usable height, excluding the taskbar. It is brought to the front and focused, but not pinned on top. On a tiled monitor, it joins the grid instead. Dialogs and fixed-size windows are skipped.
 
 To use a different size on one monitor, add a `[WindowSizing]` section to your local `settings.ini` with `MonitorInterface` (the Windows monitor device interface path), `WidthPercent`, and `HeightPercent`. Restart the script to apply it. Other monitors keep the 81% × 85% default. The override also applies when centering windows opened while tiling was on.
 
@@ -27,10 +31,10 @@ Each monitor can be tiled or floating on the same Windows virtual desktop. Put t
 
 New windows join the grid if the monitor under the pointer is tiled. Otherwise they open centered and focused as usual. Restored windows rejoin on their existing monitor. Closing or minimizing one frees its slot and reflows the remaining tiles. Tiling stays enabled even if the current workspace becomes empty. Reflow resets the custom splits on affected monitors. When you toggle tiling off on a monitor, its windows that were already open before tiling return to their saved positions and sizes. Windows opened while tiled instead get the centered default size.
 
-This is a COSMIC-inspired grid, not compositor-level tiling. It does not show a drag preview or implement COSMIC's nested layouts and stacks. Apps that enforce minimum sizes or do not support normal Windows resizing may not fit perfectly.
+This is an AutoHotkey grid, not native compositor tiling. Neighboring windows resize after you release the border, not continuously during the drag. COSMIC's nested layouts, window stacks, and drag previews are not implemented. Apps that enforce minimum sizes may not fit perfectly.
 
 ## Installation
 
 Follow [the setup guide](AGENTS.md) to install AutoHotkey v2 and the compatible VirtualDesktopAccessor DLL, start the script, and **enable it at every Windows sign-in**.
 
-The DLL and the generated `settings.ini` are local-only files and are not distributed with this repository.
+To update an existing installation, run `git pull`, copy the updated `atalhos.ahk` to `%LOCALAPPDATA%\AtalhosDesktop`, and launch the existing **Windows Good Shit** Startup shortcut to reload it. Pulling alone does not update the installed copy. Keep your local DLL and `settings.ini`; neither is distributed with the repository.
