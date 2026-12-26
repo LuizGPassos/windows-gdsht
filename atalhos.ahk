@@ -2,6 +2,7 @@
 #SingleInstance Force
 
 api := Map()
+tileLayouts := Map()
 try {
     lib := DllCall("LoadLibraryW", "Str", A_ScriptDir "\VirtualDesktopAccessor.dll", "Ptr")
     for name in ["GetDesktopCount", "GetCurrentDesktopNumber", "GetDesktopName", "SetDesktopName", "CreateDesktop", "GoToDesktopNumber", "RemoveDesktop", "GetWindowDesktopNumber", "IsPinnedWindow", "IsPinnedApp"] {
@@ -27,6 +28,10 @@ try {
     }
     Loop 9
         Hotkey("#" A_Index, SwitchWorkspace.Bind(A_Index))
+    moveCallback := CallbackCreate(OnMoveSizeEnd, , 7)
+    moveHook := DllCall("SetWinEventHook", "UInt", 0xB, "UInt", 0xB, "Ptr", 0,
+        "Ptr", moveCallback, "UInt", 0, "UInt", 0, "UInt", 0, "Ptr")
+    OnExit(CleanupTiling)
 } catch as err {
     if A_Args.Length && A_Args[1] = "--check" {
         FileAppend(err.Message "`n", "**")
@@ -132,12 +137,24 @@ SwitchWorkspace(slot, *) {
     }
 }
 
+TileKey(current) {
+    name := DesktopName(current)
+    return name != "" ? "name:" name : "index:" current
+}
+
 TileWorkspace() {
+    global tileLayouts
     Critical()
     current := CallVD("GetCurrentDesktopNumber")
     if current < 0
         return
+    key := TileKey(current)
+    if tileLayouts.Has(key) {
+        RestoreLayout(tileLayouts.Delete(key))
+        return
+    }
     areas := []
+    original := Map()
     Loop MonitorGetCount() {
         MonitorGetWorkArea(A_Index, &left, &top, &right, &bottom)
         areas.Push({left: left, top: top, right: right, bottom: bottom, windows: []})
@@ -160,33 +177,160 @@ TileWorkspace() {
                 if score > overlap
                     best := area, overlap := score
             }
-            if best
-                best.windows.Push(hwnd)
-        }
-    }
-    for area in areas {
-        count := area.windows.Length
-        if !count
-            continue
-        columns := Ceil(Sqrt(count))
-        rows := Ceil(count / columns)
-        width := area.right - area.left
-        height := area.bottom - area.top
-        for i, hwnd in area.windows {
-            row := (i - 1) // columns
-            col := Mod(i - 1, columns)
-            inRow := Min(columns, count - row * columns)
-            x := area.left + Floor(col * width / inRow)
-            y := area.top + Floor(row * height / rows)
-            w := area.left + Floor((col + 1) * width / inRow) - x
-            h := area.top + Floor((row + 1) * height / rows) - y
-            try {
-                if WinGetMinMax(hwnd) = 1
-                    WinRestore(hwnd)
-                WinMove(x, y, w, h, hwnd)
+            if best {
+                placement := Buffer(44, 0)
+                NumPut("UInt", placement.Size, placement)
+                if DllCall("GetWindowPlacement", "Ptr", hwnd, "Ptr", placement, "Int") {
+                    original[hwnd] := {placement: placement, pid: WinGetPID(hwnd)}
+                    best.windows.Push(hwnd)
+                }
             }
         }
     }
+    if !original.Count
+        return
+    for area in areas {
+        if !area.windows.Length
+            continue
+        area.columns := Ceil(Sqrt(area.windows.Length))
+        rows := Ceil(area.windows.Length / area.columns)
+        area.x := EvenEdges(area.left, area.right, area.columns)
+        area.y := EvenEdges(area.top, area.bottom, rows)
+    }
+    layout := {areas: areas, original: original, applied: Map()}
+    tileLayouts[key] := layout
+    ApplyLayout(layout)
+}
+
+EvenEdges(start, end, count) {
+    edges := []
+    Loop count + 1
+        edges.Push(start + Round((A_Index - 1) * (end - start) / count))
+    return edges
+}
+
+SameWindow(layout, hwnd) {
+    try return layout.original.Has(hwnd) && WinGetPID(hwnd) = layout.original[hwnd].pid
+    return false
+}
+
+RestoreLayout(layout) {
+    for hwnd, info in layout.original {
+        if SameWindow(layout, hwnd)
+            DllCall("SetWindowPlacement", "Ptr", hwnd, "Ptr", info.placement, "Int")
+    }
+}
+
+CleanupTiling(*) {
+    global tileLayouts, moveHook
+    if moveHook
+        DllCall("UnhookWinEvent", "Ptr", moveHook)
+    for key, layout in tileLayouts
+        RestoreLayout(layout)
+}
+
+TileCell(area, index) {
+    row := (index - 1) // area.columns + 1
+    col := Mod(index - 1, area.columns) + 1
+    right := index = area.windows.Length ? area.x.Length : col + 1
+    return {row: row, col: col, right: right}
+}
+
+ApplyLayout(layout) {
+    layout.applied.Clear()
+    for area in layout.areas {
+        for i, hwnd in area.windows {
+            if !SameWindow(layout, hwnd)
+                continue
+            cell := TileCell(area, i)
+            x := area.x[cell.col], y := area.y[cell.row]
+            try {
+                if WinGetMinMax(hwnd) = -1
+                    continue
+                if WinGetMinMax(hwnd) = 1
+                    WinRestore(hwnd)
+                WinMove(x, y, area.x[cell.right] - x, area.y[cell.row + 1] - y, hwnd)
+                WinGetPos(&x, &y, &w, &h, hwnd)
+                layout.applied[hwnd] := {area: area, index: i, x: x, y: y, w: w, h: h}
+            }
+        }
+    }
+}
+
+ActiveTileLayout() {
+    global tileLayouts
+    current := CallVD("GetCurrentDesktopNumber")
+    return current < 0 ? false : tileLayouts.Get(TileKey(current), false)
+}
+
+OnMoveSizeEnd(hook, event, hwnd, objectId, childId, threadId, eventTime) {
+    if hwnd && !objectId && !childId
+        SetTimer(AdjustTile.Bind(hwnd), -50)
+}
+
+AdjustTile(hwnd) {
+    Critical()
+    try {
+        layout := ActiveTileLayout()
+        if !layout || !layout.applied.Has(hwnd) || !SameWindow(layout, hwnd) || WinGetMinMax(hwnd) != 0
+            return
+        previous := layout.applied[hwnd]
+        WinGetPos(&x, &y, &w, &h, hwnd)
+        if x = previous.x && y = previous.y && w = previous.w && h = previous.h
+            return
+        area := previous.area
+        cell := TileCell(area, previous.index)
+        if w != previous.w
+            AdjustEdge(area.x, cell.col, cell.right, x - previous.x, x + w - previous.x - previous.w, 160)
+        if h != previous.h
+            AdjustEdge(area.y, cell.row, cell.row + 1, y - previous.y, y + h - previous.y - previous.h, 120)
+        ApplyLayout(layout)
+    }
+}
+
+AdjustEdge(edges, first, last, firstDelta, lastDelta, minSize) {
+    if Abs(firstDelta) > Abs(lastDelta)
+        index := first, delta := firstDelta
+    else
+        index := last, delta := lastDelta
+    if !delta || index <= 1 || index >= edges.Length
+        return
+    low := edges[index - 1] + minSize
+    high := edges[index + 1] - minSize
+    if low <= high
+        edges[index] := Max(low, Min(high, edges[index] + delta))
+}
+
+TileUnderPointer() {
+    try {
+        layout := ActiveTileLayout()
+        MouseGetPos(,, &hwnd)
+        return layout && layout.applied.Has(hwnd) && SameWindow(layout, hwnd)
+    }
+    return false
+}
+
+#HotIf TileUnderPointer()
+#LButton::SwapTiles()
+#HotIf
+
+SwapTiles() {
+    layout := ActiveTileLayout()
+    MouseGetPos(,, &source)
+    if !layout || !layout.applied.Has(source)
+        return
+    KeyWait("LButton")
+    Critical()
+    MouseGetPos(,, &target)
+    if !target || source = target || ActiveTileLayout() != layout || !layout.applied.Has(target)
+        return
+    if !SameWindow(layout, source) || !SameWindow(layout, target)
+        return
+    from := layout.applied[source]
+    to := layout.applied[target]
+    from.area.windows[from.index] := target
+    to.area.windows[to.index] := source
+    ApplyLayout(layout)
 }
 
 DesktopEmpty(index) {

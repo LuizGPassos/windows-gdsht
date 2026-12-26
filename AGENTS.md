@@ -35,4 +35,4 @@
    Start-Process -FilePath $shortcutPath
    ```
 
-6. **Verify with the user.** Test `Win + Enter` and `Win + B`; if Edge is desired, set it as the default browser in Windows Settings rather than hardcoding it. Switch to an unused workspace number, then leave it and verify with `Win + Tab` that the empty desktop was removed. Test `Win + Q` only on a disposable window. After the next sign-out and sign-in, verify the shortcuts work without manually launching the script. Do not sign the user out without asking.
+6. **Verify with the user.** Test `Win + Enter` and `Win + B`; if Edge is desired, set it as the default browser in Windows Settings rather than hardcoding it. Switch to an unused workspace number, then leave it and verify with `Win + Tab` that the empty desktop was removed. On a disposable workspace with two resizable windows, test `Win + Y`, resize a shared border and release, swap the windows with `Win` + left-drag, and press `Win + Y` again to check restoration. Test `Win + Q` only on a disposable window. After the next sign-out and sign-in, verify the shortcuts work without manually launching the script. Do not sign the user out without asking.

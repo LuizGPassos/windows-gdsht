@@ -5,12 +5,19 @@ Windows shortcuts inspired by my experience with Hyprland and Cosmic.
 | Shortcut | Action |
 | --- | --- |
 | `Win + Enter` | Opens Windows PowerShell in `%WINDIR%\System32` (not elevated). |
-| `Win + Y` | Tiles visible, resizable windows on the current workspace in a grid on each monitor. Press again to retile; this is not automatic tiling. |
+| `Win + Y` | Toggles tiling for the current workspace. Press again to restore the original positions and sizes. |
+| `Win + left-drag` | While tiled, drag a tiled window onto another tiled window and release to swap their slots. |
 | `Win + B` | Opens your default browser (Edge if configured as the default). |
 | `Win + 1` through `Win + 9` | Switches to the numbered workspace, creating it if needed. Removes the previous workspace if no windows are detected there. |
 | `Win + Q` | Closes the active window and may force the process to exit if it does not respond. Save your work first. |
 
 On first launch, the script labels up to nine existing virtual desktops `Workspace 1`, `Workspace 2`, and so on. These names keep shortcut numbers stable when desktops are removed. Do not rename them manually if you want the shortcuts to keep working.
+
+## Tiling behavior
+
+Tiling captures the current visible, resizable windows and arranges them on their existing monitors. Drag a shared border using the normal Windows resize gesture; neighboring tiles adjust when you release it. You can also hold `Win` and drag anywhere in a tiled window onto another tile to swap them. Both adjustments preserve the original layout for restoration with `Win + Y`.
+
+This is a COSMIC-inspired grid, not compositor-level tiling. It does not automatically incorporate new windows, reflow after windows close, show a drag preview, or implement COSMIC's nested layouts and stacks. Apps that enforce minimum sizes or do not support normal Windows resizing may not fit perfectly. Toggle tiling off and back on to include newly opened windows.
 
 ## Installation
 
