@@ -1,6 +1,6 @@
 # Fresh Windows setup for AI agents
 
-**Required: install for the signed-in user and configure automatic launch at every Windows sign-in.** Do not report setup complete until the Startup shortcut exists and points to the installed script. Perform GUI-dependent work in the intended user's interactive Windows session, not as SYSTEM or as another user.
+**Required: install for the signed-in user and configure automatic launch at every Windows sign-in.** Do not report setup complete until both the Startup shortcut and the manual Start menu launcher exist and point to the installed script. Perform GUI-dependent work in the intended user's interactive Windows session, not as SYSTEM or as another user.
 
 1. **Check compatibility.** Run `winver` and record the full Windows 11 build number (including the revision). Check **Settings → System → About → System type** for the PC architecture (x64 or ARM64). Read the [official VirtualDesktopAccessor release notes](https://github.com/Ciantic/VirtualDesktopAccessor/releases) for Windows build requirements and ensure the DLL matches the AutoHotkey process architecture. **An exact build-number match is not required.** If the build meets the stated requirements, use the official DLL and run the read-only check in step 4 before enabling startup. For example, release `2024-12-16-windows11` passed the read-only check on build `26300.10251`; that is a smoke-test result, not a guarantee of full compatibility. Do not download unofficial binaries or disable Windows protections.
 2. **Install AutoHotkey v2, 64-bit.** Use `winget install --id AutoHotkey.AutoHotkey -e --scope user` or the [official installer](https://www.autohotkey.com/). Locate `AutoHotkey64.exe` and verify that it belongs to v2. A per-user WinGet install typically uses `%LOCALAPPDATA%\Programs\AutoHotkey\v2\AutoHotkey64.exe`.
@@ -35,4 +35,20 @@
    Start-Process -FilePath $shortcutPath
    ```
 
-6. **Verify with the user.** Test `Win + Enter` and `Win + B`; if Edge is desired, set it as the default browser in Windows Settings rather than hardcoding it. Switch to an unused workspace number, then leave it and verify with `Win + Tab` that the empty desktop was removed. On a disposable workspace with two resizable windows, test `Win + Y`, resize a shared border and release, swap the windows with `Win` + left-drag, and press `Win + Y` again to check restoration. Test `Win + Q` only on a disposable window. After the next sign-out and sign-in, verify the shortcuts work without manually launching the script. Do not sign the user out without asking.
+6. **Add a manual Start menu launcher.** Keep this separate from the Startup shortcut; it lets the user relaunch the script after exiting it from the AutoHotkey tray icon. In the same PowerShell session, create and verify the launcher with the following commands. Generate the `.lnk` locally; never commit it.
+
+   ```powershell
+   $programs = [Environment]::GetFolderPath('Programs')
+   $launcherPath = Join-Path $programs 'Windows Good Shit.lnk'
+   $launcher = $shell.CreateShortcut($launcherPath)
+   $launcher.TargetPath = $ahk
+   $launcher.Arguments = $quotedScript
+   $launcher.WorkingDirectory = $dir
+   $launcher.Description = 'Start or reload Windows Good Shit'
+   $launcher.Save()
+   if (!(Test-Path -LiteralPath $launcherPath)) { throw 'Start menu launcher was not saved.' }
+   $saved = $shell.CreateShortcut($launcherPath)
+   if ($saved.TargetPath -ne $ahk -or $saved.Arguments -ne $quotedScript) { throw 'Incorrect Start menu launcher.' }
+   ```
+
+7. **Verify with the user.** Confirm that searching the Start menu for **Windows Good Shit** launches the installed script. Test `Win + Enter` and `Win + B`; if Edge is desired, set it as the default browser in Windows Settings rather than hardcoding it. Switch to an unused workspace number, then leave it and verify with `Win + Tab` that the empty desktop was removed. On a disposable workspace with two resizable windows, test `Win + Y`, resize a shared border and release, swap the windows with `Win` + left-drag, and press `Win + Y` again to check restoration. Test `Win + Q` only on a disposable window. After the next sign-out and sign-in, verify the shortcuts work without manually launching the script. Do not sign the user out without asking.

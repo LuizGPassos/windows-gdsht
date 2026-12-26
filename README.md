@@ -35,6 +35,6 @@ This is an AutoHotkey grid, not native compositor tiling. Neighboring windows re
 
 ## Installation
 
-Follow [the setup guide](AGENTS.md) to install AutoHotkey v2 and the compatible VirtualDesktopAccessor DLL, start the script, and **enable it at every Windows sign-in**.
+Follow [the setup guide](AGENTS.md) to install AutoHotkey v2 and the compatible VirtualDesktopAccessor DLL, start the script, **enable it at every Windows sign-in**, and add a **Windows Good Shit** Start menu launcher. Use the launcher to restart the script after exiting it from the AutoHotkey tray icon.
 
-To update an existing installation, run `git pull`, copy the updated `atalhos.ahk` to `%LOCALAPPDATA%\AtalhosDesktop`, and launch the existing **Windows Good Shit** Startup shortcut to reload it. Pulling alone does not update the installed copy. Keep your local DLL and `settings.ini`; neither is distributed with the repository.
+To update an existing installation, run `git pull`, copy the updated `atalhos.ahk` to `%LOCALAPPDATA%\AtalhosDesktop`, and search for **Windows Good Shit** in the Start menu and launch it to reload the script. Pulling alone does not update the installed copy. Keep your local DLL and `settings.ini`; neither is distributed with the repository.
