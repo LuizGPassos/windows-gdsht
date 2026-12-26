@@ -11,6 +11,7 @@ Windows shortcuts inspired by my experience with Hyprland and Cosmic.
 | `Win + B` | Opens your default browser (Edge if configured as the default). |
 | `Win + 1` through `Win + 9` | Switches to the numbered workspace, creating it if needed. Removes the previous workspace if no windows are detected there. |
 | `Win + Q` | Sends `Alt + F4` to request a normal close without force-killing the app. |
+| `Win + F` | Maximizes the focused window or restores its previous size and position if already maximized. |
 
 On first launch, the script labels up to nine existing virtual desktops `Workspace 1`, `Workspace 2`, and so on. These names keep shortcut numbers stable when desktops are removed. Do not rename them manually if you want the shortcuts to keep working.
 

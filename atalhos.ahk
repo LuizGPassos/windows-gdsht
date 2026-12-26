@@ -66,6 +66,19 @@ OpenDefaultBrowser() {
     Run("https://www.google.com/")
 }
 #q::Send("!{F4}")
+#f::ToggleMaximize()
+
+ToggleMaximize() {
+    try {
+        hwnd := WinExist("A")
+        if !hwnd
+            return
+        if WinGetMinMax(hwnd) = 1
+            WinRestore(hwnd)
+        else if WinGetStyle(hwnd) & 0x10000 ; WS_MAXIMIZEBOX
+            WinMaximize(hwnd)
+    }
+}
 
 CallVD(name, args*) {
     global api
