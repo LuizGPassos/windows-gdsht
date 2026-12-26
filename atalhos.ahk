@@ -197,12 +197,20 @@ RefreshWorkspaceWindows() {
         if tileLayouts.Count && (layout := tileLayouts.Get(TileKey(current), false)) {
             SyncTiles(layout, eligible, true)
         } else {
+            foreground := 0
             for hwnd, pid in eligible {
                 if seenWindows.Get(hwnd, 0) = pid
                     continue
                 seenWindows[hwnd] := pid
-                try CenterWindow(hwnd)
+                try {
+                    CenterWindow(hwnd)
+                    ; WinGetList returns windows in front-to-back order.
+                    if !foreground
+                        foreground := hwnd
+                }
             }
+            if foreground
+                try WinActivate(foreground)
         }
     }
 }

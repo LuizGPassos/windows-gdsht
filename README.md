@@ -17,7 +17,7 @@ On first launch, the script labels up to nine existing virtual desktops `Workspa
 
 ## Default window size
 
-New resizable app windows open centered on their monitor at approximately 81% of its usable width and 85% of its usable height, excluding the taskbar. Existing windows are left alone, and you can freely move or resize a window after it opens. Dialogs and fixed-size windows are skipped.
+New resizable app windows open centered on their monitor at approximately 81% of its usable width and 85% of its usable height, excluding the taskbar. Outside tiling, a new window is also brought to the front and focused, without making it always-on-top. Existing windows are left alone, and you can freely move or resize a window after it opens. Dialogs and fixed-size windows are skipped.
 
 ## Tiling behavior
 
