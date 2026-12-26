@@ -36,6 +36,7 @@ try {
     OnExit(CleanupTiling)
     InstallKeybdHook()
     SetTimer(WatchTileDrag, 15)
+    SetTimer(RefreshTiledWorkspace, 350)
 } catch as err {
     if A_Args.Length && A_Args[1] = "--check" {
         FileAppend(err.Message "`n", "**")
@@ -159,11 +160,29 @@ TileWorkspace() {
         return
     }
     areas := []
-    original := Map()
     Loop MonitorGetCount() {
         MonitorGetWorkArea(A_Index, &left, &top, &right, &bottom)
-        areas.Push({left: left, top: top, right: right, bottom: bottom, windows: []})
+        areas.Push({left: left, top: top, right: right, bottom: bottom, windows: [], dirty: false})
     }
+    layout := {areas: areas, original: Map(), applied: Map()}
+    tileLayouts[key] := layout
+    SyncTiles(layout, current)
+}
+
+RefreshTiledWorkspace() {
+    global tileLayouts, tileDrag
+    Critical()
+    if !tileLayouts.Count || tileDrag
+        return
+    try {
+        current := CallVD("GetCurrentDesktopNumber")
+        if current >= 0 && (layout := tileLayouts.Get(TileKey(current), false))
+            SyncTiles(layout, current)
+    }
+}
+
+SyncTiles(layout, current) {
+    eligible := Map()
     for hwnd in WinGetList() {
         try {
             if CallVD("GetWindowDesktopNumber", "Ptr", hwnd) != current
@@ -174,36 +193,66 @@ TileWorkspace() {
                 continue
             if !(ex & 0x40000) && ((ex & 0x80) || DllCall("GetWindow", "Ptr", hwnd, "UInt", 4, "Ptr"))
                 continue
+            eligible[hwnd] := WinGetPID(hwnd)
+        }
+    }
+    changed := false
+    placed := Map()
+    for area in layout.areas {
+        kept := []
+        for hwnd in area.windows {
+            if eligible.Has(hwnd) && layout.original[hwnd].pid = eligible[hwnd] {
+                kept.Push(hwnd)
+                placed[hwnd] := true
+            }
+        }
+        area.dirty := kept.Length != area.windows.Length
+        changed := changed || area.dirty
+        area.windows := kept
+    }
+    expired := []
+    for hwnd, info in layout.original {
+        if !SameWindow(layout, hwnd)
+            expired.Push(hwnd)
+    }
+    for hwnd in expired
+        layout.original.Delete(hwnd)
+    for hwnd, pid in eligible {
+        if placed.Has(hwnd)
+            continue
+        try {
             WinGetPos(&x, &y, &w, &h, hwnd)
-            best := 0
+            best := false
             overlap := -1
-            for area in areas {
+            for area in layout.areas {
                 score := Max(0, Min(x + w, area.right) - Max(x, area.left)) * Max(0, Min(y + h, area.bottom) - Max(y, area.top))
                 if score > overlap
                     best := area, overlap := score
             }
-            if best {
+            if !best
+                continue
+            if !layout.original.Has(hwnd) {
                 placement := Buffer(44, 0)
                 NumPut("UInt", placement.Size, placement)
-                if DllCall("GetWindowPlacement", "Ptr", hwnd, "Ptr", placement, "Int") {
-                    original[hwnd] := {placement: placement, pid: WinGetPID(hwnd)}
-                    best.windows.Push(hwnd)
-                }
+                if !DllCall("GetWindowPlacement", "Ptr", hwnd, "Ptr", placement, "Int")
+                    continue
+                layout.original[hwnd] := {placement: placement, pid: pid}
             }
+            best.windows.Push(hwnd)
+            best.dirty := true
+            changed := true
         }
     }
-    if !original.Count
+    if !changed
         return
-    for area in areas {
-        if !area.windows.Length
+    for area in layout.areas {
+        if !area.dirty || !area.windows.Length
             continue
         area.columns := Ceil(Sqrt(area.windows.Length))
         rows := Ceil(area.windows.Length / area.columns)
         area.x := EvenEdges(area.left, area.right, area.columns)
         area.y := EvenEdges(area.top, area.bottom, rows)
     }
-    layout := {areas: areas, original: original, applied: Map()}
-    tileLayouts[key] := layout
     ApplyLayout(layout)
 }
 
