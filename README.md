@@ -17,7 +17,7 @@ On first launch, the script labels up to nine existing virtual desktops `Workspa
 
 ## Default window size
 
-New resizable app windows open centered on their monitor at approximately 81% of its usable width and 85% of its usable height, excluding the taskbar. Outside tiling, a new window is also brought to the front and focused, without making it always-on-top. Existing windows are left alone, and you can freely move or resize a window after it opens. Dialogs and fixed-size windows are skipped.
+New resizable app windows open centered on the monitor under the pointer when the script first detects the window at approximately 81% of its usable width and 85% of its usable height, excluding the taskbar. Outside tiling, a new window is also brought to the front and focused, without making it always-on-top. Existing windows are left alone, and you can freely move or resize a window after it opens. Dialogs and fixed-size windows are skipped.
 
 To use a different size on one monitor, add a `[WindowSizing]` section to your local `settings.ini` with `MonitorInterface` (the Windows monitor device interface path), `WidthPercent`, and `HeightPercent`. Restart the script to apply it. Other monitors keep the 81% × 85% default. The override also applies when centering windows opened while tiling was on.
 
@@ -25,7 +25,7 @@ To use a different size on one monitor, add a `[WindowSizing]` section to your l
 
 Tiling captures the current visible, resizable windows and arranges them on their existing monitors. Drag a shared border using the normal Windows resize gesture; neighboring tiles adjust when you release it. You can also hold `Win` and drag anywhere in a tiled window onto another tile to swap them. On a touchpad, hold `Win`, physically click and hold the touchpad, then drag and release. Tap-to-drag and other touchpad gestures depend on whether the driver exposes them as a held left button. If the script's tooltip does not appear, use `Win + Shift + Y` on each of the two tiles instead. Both adjustments preserve the original layout for restoration with `Win + Y`.
 
-While tiling is enabled, opening or restoring an eligible window adds it to the grid. Closing or minimizing one frees its slot and reflows the remaining tiles. Tiling stays enabled even if the current workspace becomes empty. Reflow resets the custom splits on affected monitors. When you toggle tiling off, windows that were already open before tiling return to their saved positions and sizes. Windows opened while tiled instead get the centered default size.
+While tiling is enabled, new windows join the grid on the monitor under the pointer. Restored windows rejoin on their existing monitor. Closing or minimizing one frees its slot and reflows the remaining tiles. Tiling stays enabled even if the current workspace becomes empty. Reflow resets the custom splits on affected monitors. When you toggle tiling off, windows that were already open before tiling return to their saved positions and sizes. Windows opened while tiled instead get the centered default size.
 
 This is a COSMIC-inspired grid, not compositor-level tiling. It does not show a drag preview or implement COSMIC's nested layouts and stacks. Apps that enforce minimum sizes or do not support normal Windows resizing may not fit perfectly.
 

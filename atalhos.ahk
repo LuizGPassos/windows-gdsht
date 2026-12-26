@@ -169,7 +169,10 @@ MonitorAreas() {
     areas := []
     Loop MonitorGetCount() {
         MonitorGetWorkArea(A_Index, &left, &top, &right, &bottom)
-        areas.Push({index: A_Index, left: left, top: top, right: right, bottom: bottom, windows: [], dirty: false})
+        MonitorGet(A_Index, &screenLeft, &screenTop, &screenRight, &screenBottom)
+        areas.Push({index: A_Index, left: left, top: top, right: right, bottom: bottom,
+            screenLeft: screenLeft, screenTop: screenTop, screenRight: screenRight,
+            screenBottom: screenBottom, windows: [], dirty: false})
     }
     return areas
 }
@@ -204,7 +207,7 @@ RefreshWorkspaceWindows() {
                     continue
                 seenWindows[hwnd] := pid
                 try {
-                    CenterWindow(hwnd)
+                    CenterWindow(hwnd, true)
                     ; WinGetList returns windows in front-to-back order.
                     if !foreground
                         foreground := hwnd
@@ -261,7 +264,10 @@ SyncTiles(layout, eligible, defaultForNew) {
         if placed.Has(hwnd)
             continue
         try {
-            best := WindowMonitor(hwnd, layout.areas)
+            isNew := defaultForNew && seenWindows.Get(hwnd, 0) != pid && !layout.original.Has(hwnd)
+            best := isNew ? PointerMonitor(layout.areas) : false
+            if !best
+                best := WindowMonitor(hwnd, layout.areas)
             if !best
                 continue
             if !layout.original.Has(hwnd) {
@@ -270,7 +276,7 @@ SyncTiles(layout, eligible, defaultForNew) {
                 if !DllCall("GetWindowPlacement", "Ptr", hwnd, "Ptr", placement, "Int")
                     continue
                 layout.original[hwnd] := {placement: placement, pid: pid,
-                    centerOnRestore: defaultForNew && seenWindows.Get(hwnd, 0) != pid}
+                    centerOnRestore: isNew}
                 seenWindows[hwnd] := pid
             }
             best.windows.Push(hwnd)
@@ -337,8 +343,23 @@ CenteredWindowSize(area) {
         height: Round((area.bottom - area.top) * heightRatio)}
 }
 
-CenterWindow(hwnd) {
-    area := WindowMonitor(hwnd, MonitorAreas())
+PointerMonitor(areas) {
+    point := Buffer(8)
+    if !DllCall("GetCursorPos", "Ptr", point, "Int")
+        return false
+    x := NumGet(point, 0, "Int"), y := NumGet(point, 4, "Int")
+    for area in areas {
+        if x >= area.screenLeft && x < area.screenRight && y >= area.screenTop && y < area.screenBottom
+            return area
+    }
+    return false
+}
+
+CenterWindow(hwnd, followPointer := false) {
+    areas := MonitorAreas()
+    area := followPointer ? PointerMonitor(areas) : false
+    if !area
+        area := WindowMonitor(hwnd, areas)
     if !area || WinGetMinMax(hwnd) = -1
         return
     if WinGetMinMax(hwnd) = 1
