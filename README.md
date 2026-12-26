@@ -1,20 +1,18 @@
 # Windows Good Shit
 
-Atalhos para usar os desktops virtuais do Windows com um fluxo de trabalho inspirado no Linux.
+Windows shortcuts inspired by my experience with Hyprland and Pop!_OS.
 
-| Atalho | Ação |
+| Shortcut | Action |
 | --- | --- |
-| `Win + Enter` | Abre o Windows PowerShell. |
-| `Win + 1` a `Win + 9` | Abre o workspace correspondente, criando-o se necessário. Ao sair de um workspace sem janelas detectadas, o script remove o desktop virtual. |
-| `Win + Q` | Fecha a janela ativa e pode forçar o encerramento do processo se ela não responder. Salve seu trabalho antes de usar. |
+| `Win + Enter` | Opens Windows PowerShell. |
+| `Win + B` | Opens your default browser (Edge if configured as the default). |
+| `Win + 1` through `Win + 9` | Switches to the numbered workspace, creating it if needed. Removes the previous workspace if no windows are detected there. |
+| `Win + Q` | Closes the active window and may force the process to exit if it does not respond. Save your work first. |
 
-Os atalhos substituem os atalhos nativos do Windows para essas combinações enquanto o script estiver rodando. Na primeira execução, o script renomeia até nove desktops existentes para `Workspace 1`, `Workspace 2` etc. Esses nomes identificam os workspaces mesmo quando a ordem muda; não os altere manualmente se quiser preservar os atalhos.
+On first launch, the script labels up to nine existing virtual desktops `Workspace 1`, `Workspace 2`, and so on. These names keep shortcut numbers stable when desktops are removed. Do not rename them manually if you want the shortcuts to keep working.
 
-## Instalação
+## Installation
 
-1. Instale o [AutoHotkey v2](https://www.autohotkey.com/) de 64 bits.
-2. Baixe a `VirtualDesktopAccessor.dll` das [releases oficiais](https://github.com/Ciantic/VirtualDesktopAccessor/releases), escolhendo uma versão compatível com sua build do Windows 11.
-3. Coloque a DLL na mesma pasta que `atalhos.ahk` e execute o script.
-4. Para iniciar com o Windows, abra `shell:startup` com `Win + R` e coloque um **atalho para o script** nessa pasta.
+Follow [the setup guide](AGENTS.md) to install AutoHotkey v2 and the compatible VirtualDesktopAccessor DLL, start the script, and **enable it at every Windows sign-in**.
 
-O `settings.ini` é criado localmente na primeira execução. A DLL não é distribuída neste repositório.
+The DLL and the generated `settings.ini` are local-only files and are not distributed with this repository.

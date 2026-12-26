@@ -12,7 +12,7 @@ try {
     }
     count := CallVD("GetDesktopCount")
     if count < 1 || CallVD("GetCurrentDesktopNumber") < 0
-        throw Error("A DLL nao conseguiu acessar os desktops nesta versao do Windows.")
+        throw Error("The DLL could not access virtual desktops on this Windows build.")
     if A_Args.Length && A_Args[1] = "--check" {
         Loop count
             DesktopName(A_Index - 1)
@@ -32,11 +32,27 @@ try {
         FileAppend(err.Message "`n", "**")
         ExitApp(1)
     }
-    MsgBox(err.Message, "Atalhos de desktop")
+    MsgBox(err.Message, "Windows Good Shit")
     ExitApp(1)
 }
 
 #Enter::Run("powershell.exe")
+#b::OpenDefaultBrowser()
+
+OpenDefaultBrowser() {
+    ; Ask Windows for the executable registered for HTTPS URLs.
+    chars := 32768
+    path := Buffer(chars * 2, 0)
+    result := DllCall("Shlwapi\AssocQueryStringW", "UInt", 0x1000,
+        "UInt", 2, "Str", "https", "Ptr", 0, "Ptr", path, "UInt*", &chars, "Int")
+    if result = 0 {
+        try {
+            Run('"' StrGet(path, "UTF-16") '"')
+            return
+        }
+    }
+    Run("https://www.google.com/")
+}
 #q::KillActiveApp()
 
 KillActiveApp() {
@@ -50,7 +66,7 @@ KillActiveApp() {
         }
         WinKill(hwnd)
     } catch as err {
-        TrayTip(err.Message, "Atalhos de desktop")
+        TrayTip(err.Message, "Windows Good Shit")
     }
 }
 
@@ -65,7 +81,7 @@ SlotName(slot) => "Workspace " slot
 DesktopName(index) {
     bytes := Buffer(1024, 0)
     if CallVD("GetDesktopName", "Int", index, "Ptr", bytes, "UPtr", bytes.Size) < 0
-        throw Error("Nao foi possivel ler o nome do desktop.")
+        throw Error("Could not read the desktop name.")
     return StrGet(bytes, "UTF-8")
 }
 
@@ -73,7 +89,7 @@ NameDesktop(index, name) {
     bytes := Buffer(StrPut(name, "UTF-8"))
     StrPut(name, bytes, "UTF-8")
     if CallVD("SetDesktopName", "Int", index, "Ptr", bytes) < 0
-        throw Error("Nao foi possivel numerar o desktop.")
+        throw Error("Could not assign the workspace number.")
 }
 
 SwitchWorkspace(slot, *) {
@@ -82,7 +98,7 @@ SwitchWorkspace(slot, *) {
         source := CallVD("GetCurrentDesktopNumber")
         count := CallVD("GetDesktopCount")
         if source < 0 || source >= count
-            throw Error("Nao foi possivel identificar o desktop atual.")
+            throw Error("Could not identify the current desktop.")
         target := -1
         Loop count {
             if DesktopName(A_Index - 1) = SlotName(slot) {
@@ -96,11 +112,11 @@ SwitchWorkspace(slot, *) {
         if target < 0 {
             target := CallVD("CreateDesktop")
             if target < 0
-                throw Error("Nao foi possivel criar o desktop.")
+                throw Error("Could not create the desktop.")
             NameDesktop(target, SlotName(slot))
         }
         if CallVD("GoToDesktopNumber", "Int", target) < 0
-            throw Error("Nao foi possivel trocar de desktop.")
+            throw Error("Could not switch desktops.")
         if empty {
             Loop 20 {
                 if CallVD("GetCurrentDesktopNumber") = target
@@ -111,7 +127,7 @@ SwitchWorkspace(slot, *) {
                 CallVD("RemoveDesktop", "Int", source, "Int", target)
         }
     } catch as err {
-        TrayTip(err.Message, "Atalhos de desktop")
+        TrayTip(err.Message, "Windows Good Shit")
     }
 }
 
