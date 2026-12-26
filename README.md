@@ -15,11 +15,15 @@ Windows shortcuts inspired by my experience with Hyprland and Cosmic.
 
 On first launch, the script labels up to nine existing virtual desktops `Workspace 1`, `Workspace 2`, and so on. These names keep shortcut numbers stable when desktops are removed. Do not rename them manually if you want the shortcuts to keep working.
 
+## Default window size
+
+New resizable app windows open centered on their monitor at approximately 81% of its usable width and 85% of its usable height, excluding the taskbar. Existing windows are left alone, and you can freely move or resize a window after it opens. Dialogs and fixed-size windows are skipped.
+
 ## Tiling behavior
 
 Tiling captures the current visible, resizable windows and arranges them on their existing monitors. Drag a shared border using the normal Windows resize gesture; neighboring tiles adjust when you release it. You can also hold `Win` and drag anywhere in a tiled window onto another tile to swap them. On a touchpad, hold `Win`, physically click and hold the touchpad, then drag and release. Tap-to-drag and other touchpad gestures depend on whether the driver exposes them as a held left button. If the script's tooltip does not appear, use `Win + Shift + Y` on each of the two tiles instead. Both adjustments preserve the original layout for restoration with `Win + Y`.
 
-While tiling is enabled, opening or restoring an eligible window adds it to the grid. Closing or minimizing one frees its slot and reflows the remaining tiles. Tiling stays enabled even if the current workspace becomes empty. Reflow resets the custom splits on affected monitors; toggling tiling off still restores each window to where it was before it joined the grid.
+While tiling is enabled, opening or restoring an eligible window adds it to the grid. Closing or minimizing one frees its slot and reflows the remaining tiles. Tiling stays enabled even if the current workspace becomes empty. Reflow resets the custom splits on affected monitors. When you toggle tiling off, windows that were already open before tiling return to their saved positions and sizes. Windows opened while tiled instead get the centered default size.
 
 This is a COSMIC-inspired grid, not compositor-level tiling. It does not show a drag preview or implement COSMIC's nested layouts and stacks. Apps that enforce minimum sizes or do not support normal Windows resizing may not fit perfectly.
 

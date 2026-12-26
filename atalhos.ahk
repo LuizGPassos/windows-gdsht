@@ -5,6 +5,7 @@ api := Map()
 tileLayouts := Map()
 tileDrag := false
 tilePick := false
+seenWindows := Map()
 try {
     lib := DllCall("LoadLibraryW", "Str", A_ScriptDir "\VirtualDesktopAccessor.dll", "Ptr")
     for name in ["GetDesktopCount", "GetCurrentDesktopNumber", "GetDesktopName", "SetDesktopName", "CreateDesktop", "GoToDesktopNumber", "RemoveDesktop", "GetWindowDesktopNumber", "IsPinnedWindow", "IsPinnedApp"] {
@@ -36,7 +37,8 @@ try {
     OnExit(CleanupTiling)
     InstallKeybdHook()
     SetTimer(WatchTileDrag, 15)
-    SetTimer(RefreshTiledWorkspace, 350)
+    SeedExistingWindows()
+    SetTimer(RefreshWorkspaceWindows, 350)
 } catch as err {
     if A_Args.Length && A_Args[1] = "--check" {
         FileAppend(err.Message "`n", "**")
@@ -157,29 +159,55 @@ TileWorkspace() {
         RestoreLayout(tileLayouts.Delete(key))
         return
     }
+    layout := {areas: MonitorAreas(), original: Map(), applied: Map()}
+    tileLayouts[key] := layout
+    SyncTiles(layout, EligibleWindows(current), false)
+}
+
+MonitorAreas() {
     areas := []
     Loop MonitorGetCount() {
         MonitorGetWorkArea(A_Index, &left, &top, &right, &bottom)
         areas.Push({left: left, top: top, right: right, bottom: bottom, windows: [], dirty: false})
     }
-    layout := {areas: areas, original: Map(), applied: Map()}
-    tileLayouts[key] := layout
-    SyncTiles(layout, current)
+    return areas
 }
 
-RefreshTiledWorkspace() {
-    global tileLayouts, tileDrag
+SeedExistingWindows() {
+    global seenWindows
+    DetectHiddenWindows(true)
+    for hwnd in WinGetList() {
+        if DllCall("IsWindowVisible", "Ptr", hwnd, "Int") {
+            try seenWindows[hwnd] := WinGetPID(hwnd)
+        }
+    }
+    DetectHiddenWindows(false)
+}
+
+RefreshWorkspaceWindows() {
+    global tileLayouts, tileDrag, seenWindows
     Critical()
-    if !tileLayouts.Count || tileDrag
+    if tileDrag
         return
     try {
         current := CallVD("GetCurrentDesktopNumber")
-        if current >= 0 && (layout := tileLayouts.Get(TileKey(current), false))
-            SyncTiles(layout, current)
+        if current < 0
+            return
+        eligible := EligibleWindows(current)
+        if tileLayouts.Count && (layout := tileLayouts.Get(TileKey(current), false)) {
+            SyncTiles(layout, eligible, true)
+        } else {
+            for hwnd, pid in eligible {
+                if seenWindows.Get(hwnd, 0) = pid
+                    continue
+                seenWindows[hwnd] := pid
+                try CenterWindow(hwnd)
+            }
+        }
     }
 }
 
-SyncTiles(layout, current) {
+EligibleWindows(current) {
     eligible := Map()
     for hwnd in WinGetList() {
         try {
@@ -194,6 +222,11 @@ SyncTiles(layout, current) {
             eligible[hwnd] := WinGetPID(hwnd)
         }
     }
+    return eligible
+}
+
+SyncTiles(layout, eligible, defaultForNew) {
+    global seenWindows
     changed := false
     placed := Map()
     for area in layout.areas {
@@ -219,14 +252,7 @@ SyncTiles(layout, current) {
         if placed.Has(hwnd)
             continue
         try {
-            WinGetPos(&x, &y, &w, &h, hwnd)
-            best := false
-            overlap := -1
-            for area in layout.areas {
-                score := Max(0, Min(x + w, area.right) - Max(x, area.left)) * Max(0, Min(y + h, area.bottom) - Max(y, area.top))
-                if score > overlap
-                    best := area, overlap := score
-            }
+            best := WindowMonitor(hwnd, layout.areas)
             if !best
                 continue
             if !layout.original.Has(hwnd) {
@@ -234,7 +260,9 @@ SyncTiles(layout, current) {
                 NumPut("UInt", placement.Size, placement)
                 if !DllCall("GetWindowPlacement", "Ptr", hwnd, "Ptr", placement, "Int")
                     continue
-                layout.original[hwnd] := {placement: placement, pid: pid}
+                layout.original[hwnd] := {placement: placement, pid: pid,
+                    centerOnRestore: defaultForNew && seenWindows.Get(hwnd, 0) != pid}
+                seenWindows[hwnd] := pid
             }
             best.windows.Push(hwnd)
             best.dirty := true
@@ -254,6 +282,31 @@ SyncTiles(layout, current) {
     ApplyLayout(layout)
 }
 
+WindowMonitor(hwnd, areas) {
+    WinGetPos(&x, &y, &w, &h, hwnd)
+    best := false
+    overlap := -1
+    for area in areas {
+        score := Max(0, Min(x + w, area.right) - Max(x, area.left)) * Max(0, Min(y + h, area.bottom) - Max(y, area.top))
+        if score > overlap
+            best := area, overlap := score
+    }
+    return best
+}
+
+CenterWindow(hwnd) {
+    area := WindowMonitor(hwnd, MonitorAreas())
+    if !area || WinGetMinMax(hwnd) = -1
+        return
+    if WinGetMinMax(hwnd) = 1
+        WinRestore(hwnd)
+    width := Round((area.right - area.left) * 0.81)
+    height := Round((area.bottom - area.top) * 0.85)
+    x := area.left + Floor((area.right - area.left - width) / 2)
+    y := area.top + Floor((area.bottom - area.top - height) / 2)
+    WinMove(x, y, width, height, hwnd)
+}
+
 EvenEdges(start, end, count) {
     edges := []
     Loop count + 1
@@ -267,9 +320,22 @@ SameWindow(layout, hwnd) {
 }
 
 RestoreLayout(layout) {
+    global seenWindows
     for hwnd, info in layout.original {
-        if SameWindow(layout, hwnd)
+        if !SameWindow(layout, hwnd)
+            continue
+        if info.centerOnRestore {
+            try {
+                if WinGetMinMax(hwnd) = -1 {
+                    if seenWindows.Has(hwnd)
+                        seenWindows.Delete(hwnd)
+                } else {
+                    CenterWindow(hwnd)
+                }
+            }
+        } else {
             DllCall("SetWindowPlacement", "Ptr", hwnd, "Ptr", info.placement, "Int")
+        }
     }
 }
 
