@@ -305,28 +305,21 @@ AdjustEdge(edges, first, last, firstDelta, lastDelta, minSize) {
         edges[index] := Max(low, Min(high, edges[index] + delta))
 }
 
-TileUnderPointer() {
-    try {
-        layout := ActiveTileLayout()
-        MouseGetPos(,, &hwnd)
-        return layout && layout.applied.Has(hwnd) && SameWindow(layout, hwnd)
-    }
-    return false
-}
-
-#HotIf (GetKeyState("LWin", "P") || GetKeyState("RWin", "P")) && TileUnderPointer()
-*LButton::BeginTileDrag()
-#HotIf
+; Observe clicks without suppressing them or evaluating desktop state inside #HotIf.
+~*LButton::BeginTileDrag()
 
 BeginTileDrag() {
     global tileDrag
+    if !(DllCall("GetAsyncKeyState", "Int", 0x5B, "Short") & 0x8000)
+        && !(DllCall("GetAsyncKeyState", "Int", 0x5C, "Short") & 0x8000)
+        return
     Critical()
     layout := ActiveTileLayout()
     MouseGetPos(,, &source)
-    if !layout || !layout.applied.Has(source)
+    if !layout || !layout.applied.Has(source) || !SameWindow(layout, source)
         return
     tileDrag := {layout: layout, source: source}
-    ToolTip("Release over another tiled window to swap")
+    ToolTip("Windows Good Shit: release over another tile to swap")
     SetTimer(WatchTileDrag, 15)
 }
 
